@@ -1,8 +1,8 @@
 # Esque Agent
 
 **A mobile orchestrator for multiple agentic coding accounts.**
-Route a task from your phone across OpenAI Codex and Anthropic Claude, run
-concurrent sessions, and watch them work from a single view.
+Send a task from your phone to the agent CLI paired on your own laptop, line
+up work across several sessions, and watch them from a single view.
 
 📱 **[Live on the App Store](https://apps.apple.com/us/app/esque-agent/id6774766095)** — released July 2026, by ESQUE TECHNOLOGIES LLC
 
@@ -13,30 +13,31 @@ concurrent sessions, and watch them work from a single view.
 
 ## The problem
 
-Agentic coding tools are desktop-bound. If you have a Codex account and a Claude
-account, you have two separate places to start work, no shared view of what is
-running, and no way to touch any of it from a phone.
+Agentic coding tools are desktop-bound. If you have more than one account, you
+have separate places to start work, no shared view of what is running, and no
+way to touch any of it from a phone.
 
-Esque Agent is the layer above them: one interface, several providers, and the
-session state that neither provider gives you on its own.
+Esque Agent is the layer above them: one interface, several accounts, and the
+session state that the tools do not give you on their own.
 
 ## What it does
 
-- **Multi-provider routing** — dispatches a task to OpenAI Codex or Anthropic
-  Claude and normalises the two response shapes behind one interface
-- **Concurrent sessions** — several agents run at once, streaming status back to
-  a single mobile view
-- **Multi-account authentication** — holds credentials for more than one account
-  per provider, with pairing secrets stored in the iOS keychain
-- **Per-provider rate limiting** — each provider gets its own budget and its own
-  backoff, so one being throttled doesn't stall the others
-- **Failover on degradation** — when a provider slows or errors past threshold,
-  work moves to the other rather than queueing behind it
-- **Output comparison** — runs the same task on competing models and applies
-  deterministic rules to select the stronger result
-
-That last one is the interesting part: it is a small evaluation harness with a
-product wrapped around it.
+- **Routing to your own agent** — dispatches a task through a small bridge on
+  your laptop to the Claude Code CLI signed in there, and normalises its output
+  behind one interface (Codex support is in the code but hidden from the
+  interface; the planning step runs on Gemini)
+- **Several sessions, one at a time** — several projects sit side by side in a
+  single mobile view, each with its own paired agent; prompts go out one at a
+  time, and a prompt queued for an idle project is sent as soon as the running
+  one finishes
+- **Multi-account authentication** — holds pairings for more than one account,
+  with pairing secrets stored in the iOS keychain
+- **Per-account cooldowns** — an account that reports its usage limit is
+  benched for a cooldown while the others keep working
+- **Failover between accounts** — when the account in use reports its usage
+  limit reached or is logged out, the prompt is retried at once on another
+  account you have set up for the same agent, in the same project and
+  conversation, rather than waiting for the limit to reset
 
 ## Architecture
 
@@ -45,12 +46,11 @@ product wrapped around it.
       │
       │  paired session, secrets in iOS keychain
       ▼
-  Provider router ──┬── OpenAI Codex API
-                    └── Anthropic Claude API
+  Laptop bridge ──┬── Claude Code CLI, your account(s)
+                  └── (Codex: in the code, hidden from the interface)
       │
-      ├── per-provider rate budget + backoff
-      ├── failover on degradation
-      └── output comparison → deterministic selection
+      ├── per-account cooldowns + backoff
+      └── failover between accounts of one agent
 ```
 
 ## Stack
@@ -63,7 +63,7 @@ product wrapped around it.
 | State | Zustand |
 | Auth | Sign in with Apple (`expo-apple-authentication`) |
 | Secure storage | `expo-secure-store` → iOS keychain |
-| Providers | OpenAI Codex API, Anthropic Claude API |
+| Agents | your own Claude Code CLI through a laptop bridge; planning by Gemini 2.5 Flash |
 | Release | EAS Build, Fastlane, App Store Connect |
 
 ## One piece of the source
